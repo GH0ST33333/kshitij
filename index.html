@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!--head-->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2" />
+    <script>
+      // Dark or light is decided before anything is drawn, so the page never flashes.
+      (function () {
+        var g = '__THEME__';
+        try {
+          g = localStorage.getItem('ground') || g;
+        } catch (e) {}
+        if (g === 'system') g = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.ground = g;
+        if (g === 'light') document.querySelector('meta[name="theme-color"]').content = '#f1eee8';
+      })();
+    </script>
+    <noscript>
+      <style>
+        .stage,
+        .spacer {
+          display: none !important;
+        }
+        .plain {
+          position: static !important;
+          width: auto !important;
+          height: auto !important;
+          clip-path: none !important;
+          max-width: 52rem;
+          margin: auto;
+          padding: 1.25rem;
+        }
+      </style>
+    </noscript>
+  </head>
+  <body>
+    <div id="root"><!--app--></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
