@@ -1,3 +1,4 @@
+import type { CrawlerColours } from '../lib/look.ts';
 import { clamp, lerp as mix } from '../lib/math.ts';
 
 /**
@@ -412,10 +413,9 @@ export function makeCrawler(surface: Surface) {
         l.vy = (l.y - l.py) / dt;
       }
     },
-    draw(g: CanvasRenderingContext2D, alpha: number, light: boolean) {
+    draw(g: CanvasRenderingContext2D, alpha: number, c: CrawlerColours) {
       const S = C.S;
       const w = Math.max(1.25, S * 0.13);
-      const leg = light ? '#1546f0' : '#4d7dff';
       g.save();
       g.globalAlpha = alpha;
       g.lineCap = g.lineJoin = 'round';
@@ -427,13 +427,13 @@ export function makeCrawler(surface: Surface) {
       };
       g.beginPath();
       L.forEach(path);
-      g.strokeStyle = light ? 'rgba(21,70,240,.10)' : 'rgba(77,125,255,.12)';
+      g.strokeStyle = c.halo;
       g.lineWidth = w * 5;
       g.stroke();
-      g.strokeStyle = light ? 'rgba(241,238,232,.75)' : 'rgba(0,0,0,.6)';
+      g.strokeStyle = c.gap;
       g.lineWidth = w + 2;
       g.stroke();
-      g.strokeStyle = leg;
+      g.strokeStyle = c.leg;
       g.lineWidth = w;
       g.stroke();
       g.save();
@@ -443,19 +443,19 @@ export function makeCrawler(surface: Surface) {
       const hh = HH * S;
       const bar = 0.255 * S;
       g.lineJoin = 'miter';
-      g.fillStyle = light ? '#dfe5ff' : '#0a1330';
+      g.fillStyle = c.body;
       g.fillRect(-hw, -hh, hw * 2, hh * 2);
-      g.fillStyle = light ? '#fff' : '#03060f';
+      g.fillStyle = c.bar;
       g.fillRect(-bar, -hh + 0.2 * S, bar * 2, hh * 2 - 0.62 * S);
-      g.strokeStyle = light ? '#1546f0' : '#7ea0ff';
+      g.strokeStyle = c.edge;
       g.lineWidth = w;
       g.strokeRect(-hw, -hh, hw * 2, hh * 2);
-      g.fillStyle = light ? '#0b1a55' : '#fff';
+      g.fillStyle = c.eye;
       g.beginPath();
       g.arc(0, 1.13 * S, Math.max(1.6, S * 0.28), 0, 7);
       g.fill();
       g.restore();
-      g.fillStyle = light ? '#0b1a55' : '#e6edff';
+      g.fillStyle = c.joint;
       g.beginPath();
       const j = Math.max(1.3, S * 0.15);
       for (const l of L) {

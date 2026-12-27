@@ -3,10 +3,17 @@ import { GLYPH, MONO, SANS, type Atlas, type Face } from './atlas.ts';
 import { corpus, NAME, SECTIONS, type Action, type Run } from './content.ts';
 import type { Picture } from './portrait.ts';
 
-/** What the picture on the Hello page is drawn from, and on which ground. */
+/** Everything about the drawing that is not the text itself. */
 export interface Drawing {
   picture: Picture | null;
+  /** Letters are dark on a light ground, so the photo is drawn with its shade. */
   light: boolean;
+  /** Typeface and weight of the big name. Even: every letter gets the same width. */
+  name: { family: string; weight: number; even: boolean };
+  /** Evens out how large typefaces look. */
+  fit: number;
+  /** Size of the small letters against the designed size. */
+  size: number;
 }
 
 export const STRIDE = 16;
@@ -35,12 +42,12 @@ export interface World {
   data: Float32Array;
   home: { x: number; y: number; zoom: number };
   name: Box;
-  letters: { x: number; y: number; w: number; h: number }[];
+  letters: Box[];
   blocks: Block[];
   details: Block[];
   links: Link[];
   pitch: { x: number; y: number };
-  /** The word printed at a spot in the sheet, as a box, or null between words. */
+  /** The word printed at a spot in the sheet, as a box, or null outside it. */
   word(x: number, y: number): Box | null;
 }
 
@@ -57,12 +64,12 @@ interface Glyph {
 }
 
 /** Sets text in lines, letter by letter. */
-function typeset(runs: Run[], atlas: Atlas, x0: number, y0: number, width: number, unit: number, links: Link[], block: string, drawing?: Drawing) {
+function typeset(runs: Run[], atlas: Atlas, x0: number, y0: number, width: number, unit: number, links: Link[], block: string, drawing: Drawing) {
   const out: Glyph[] = [];
   let y = y0;
   runs.forEach((run, n) => {
     if (run.picture) {
-      const pic = drawing?.picture;
+      const pic = drawing.picture;
       if (!pic) return;
       const w = width * 0.86;
       const px = w / pic.cols;
@@ -79,9 +86,10 @@ function typeset(runs: Run[], atlas: Atlas, x0: number, y0: number, width: numbe
       return;
     }
     const face = run.face ?? MONO;
-    const size = unit * (run.scale ?? 1);
-    const lead = (run.lead ?? 1.5) * size;
-    const track = face === SANS && (run.scale ?? 1) > 1.6 ? -0.03 : face === SANS ? -0.012 : -0.02;
+    const scale = run.scale ?? 1;
+    const size = unit * scale * drawing.fit;
+    const lead = (run.lead ?? 1.5) * unit * scale;
+    const track = face === SANS && scale > 1.6 ? -0.03 : face === SANS ? -0.012 : -0.02;
     if (n) y += (run.gap ?? 0.8) * unit * 1.5;
     const wide = (s: string) => [...s].reduce((w, ch) => w + (atlas.advance(face, ch) + track) * size, 0);
     const lines: string[] = [];
@@ -112,75 +120,111 @@ function typeset(runs: Run[], atlas: Atlas, x0: number, y0: number, width: numbe
   return { out, height: y - y0 };
 }
 
-export function makeWorld(atlas: Atlas, vw: number, vh: number, top: number, bottom: number, drawing: Drawing): World {
-  const rnd = seeded(7);
-  const portrait = vw / vh < 0.82;
-  const cols = portrait ? 3 : vw / vh < 1.25 ? 4 : 7;
-  const rows = Math.ceil(NAME.length / cols);
-  const room = vh - top - bottom;
-  const side = portrait ? 14 : 28;
-
-  // ---- The seven big letters
-  const cellW = (vw - side * 2) / cols;
-  const cellH = Math.min(cellW * 1.36, room / rows);
-  const nameW = cellW * cols;
-  const nameH = cellH * rows;
-  const nx = (vw - nameW) / 2;
-  const ny = top + Math.max(0, (room - nameH) * (portrait ? 0.2 : 0.42));
+/** Draws the big name on one line and reads back which spots lie inside its letters. */
+function nameShape(vw: number, vh: number, top: number, room: number, portrait: boolean, face: Drawing['name']) {
   const mask = document.createElement('canvas');
   mask.width = Math.ceil(vw);
   mask.height = Math.ceil(vh);
   const m = mask.getContext('2d', { willReadFrequently: true })!;
   m.fillStyle = '#fff';
   m.textAlign = 'center';
-  // The spare cell after the name points the way: down.
-  const spare = cols * rows > NAME.length ? '↓' : '';
-  const letters = [...NAME, ...spare].map((ch, i) => {
-    const x = nx + (i % cols) * cellW + cellW / 2;
-    const y = ny + Math.floor(i / cols) * cellH + cellH / 2;
-    // Monospaced and heavy: every letter fills an equal cell.
-    const size = Math.min((cellW * 0.97) / 0.6, (cellH * 0.9) / 0.71);
+  const font = (px: number) => `${face.weight} ${px}px ${face.family}, 'Geist Mono Variable', monospace`;
+  m.font = font(200);
+  const cap = m.measureText('H').actualBoundingBoxAscent / 200 || 0.71;
+  const wide = [...NAME].map((ch) => m.measureText(ch).width / 200 + (face.even ? 0 : 0.035));
+  const sum = wide.reduce((a, b) => a + b, 0);
+
+  const full = vw - (portrait ? 28 : 56);
+  let size = full / sum;
+  // A phone is narrow and tall, so there the letters may grow upwards to keep their presence.
+  const natural = size * cap;
+  let stretch = Math.min(portrait ? Math.max(1, Math.min(1.8, (vw * 0.3) / natural)) : 1.06, (room * (portrait ? 0.5 : 0.86)) / natural);
+  if (stretch < 0.76) {
+    size *= stretch / 0.76;
+    stretch = 0.76;
+  }
+  const h = size * cap * stretch;
+  const w = size * sum;
+  const x0 = (vw - w) / 2;
+  const y0 = top + Math.max(0, (room - h) * (portrait ? 0.36 : 0.4));
+  let x = x0;
+  const letters = [...NAME].map((ch, i) => {
+    const lw = wide[i] * size;
     m.save();
-    m.globalAlpha = i < NAME.length ? 1 : 0.42;
-    m.translate(x, y + size * 0.355);
-    m.scale(Math.min(1.35, (cellW * 0.97) / 0.6 / size), 1);
-    m.font = `850 ${size}px "Geist Mono Variable", monospace`;
+    m.translate(x + lw / 2, y0 + h);
+    m.scale(1, stretch);
+    m.font = font(size * (face.even ? 0.97 : 1));
     m.fillText(ch, 0, 0);
     m.restore();
-    return { x, y, w: cellW, h: cellH };
+    x += lw;
+    return { x: x - lw / 2, y: y0 + h / 2, w: lw, h: h * 1.12 };
   });
-  letters.length = NAME.length;
-  const ink = m.getImageData(0, 0, mask.width, mask.height).data;
-  const inside = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < mask.width && y < mask.height ? ink[(Math.floor(y) * mask.width + Math.floor(x)) * 4 + 3] / 255 : 0;
+
+  const crisp = m.getImageData(0, 0, mask.width, mask.height).data;
+  // The same picture, very small: its soft edges are what the name melts away with.
+  const f = Math.max(2, h / 11);
+  const sw = Math.ceil(vw / f);
+  const sh = Math.ceil(vh / f);
+  const tiny = document.createElement('canvas');
+  tiny.width = sw;
+  tiny.height = sh;
+  const t = tiny.getContext('2d', { willReadFrequently: true })!;
+  t.imageSmoothingQuality = 'high';
+  t.drawImage(mask, 0, 0, sw, sh);
+  const soft = t.getImageData(0, 0, sw, sh).data;
+  const at = (i: number, j: number) => soft[(Math.min(sh - 1, Math.max(0, j)) * sw + Math.min(sw - 1, Math.max(0, i))) * 4 + 3] / 255;
+
+  return {
+    box: { x: x0, y: y0, w, h },
+    letters,
+    inside: (px: number, py: number) => (px >= 0 && py >= 0 && px < mask.width && py < mask.height ? crisp[(Math.floor(py) * mask.width + Math.floor(px)) * 4 + 3] / 255 : 0),
+    around(px: number, py: number) {
+      const u = px / f - 0.5;
+      const v = py / f - 0.5;
+      const i = Math.floor(u);
+      const j = Math.floor(v);
+      return lerp(lerp(at(i, j), at(i + 1, j), u - i), lerp(at(i, j + 1), at(i + 1, j + 1), u - i), v - j);
+    },
+  };
+}
+
+export function makeWorld(atlas: Atlas, vw: number, vh: number, top: number, bottom: number, drawing: Drawing): World {
+  const rnd = seeded(7);
+  const portrait = vw / vh < 0.82;
+  const room = vh - top - bottom;
+  const { box, letters, inside, around } = nameShape(vw, vh, top, room, portrait, drawing.name);
+  const cell = box.w / NAME.length;
 
   // ---- The sheet: rows of small letters across the whole screen and a bit beyond
-  const small = portrait ? Math.max(5.6, cellW / 20) : Math.max(8, cellW / 21);
-  const pitch = { x: small * 0.6, y: small * 1.12 };
+  const mean = [...'etaoinshrdlucmfwypvbgk'].reduce((s, ch) => s + atlas.advance(MONO, ch), 0) / 22;
+  const spread = { x: vw * 1.16, y: vh * 1.14 };
+  const most = portrait ? 40000 : 60000;
+  const wish = (portrait ? Math.max(4.5, cell / 12.5) : Math.max(8, cell / 21)) * drawing.size;
+  // Never more letters than a device can move smoothly.
+  const small = Math.max(wish, Math.sqrt((spread.x * spread.y) / (mean * 1.12 * most)));
+  const pitch = { x: small * mean, y: small * 1.12 };
   const words = corpus();
-  const x0 = -vw * 0.12;
-  const y0 = -vh * 0.1;
-  const nCols = Math.ceil((vw * 1.24) / pitch.x);
-  const nRows = Math.ceil((vh * 1.2) / pitch.y);
-  const cells: { x: number; y: number; ch: string; m: number; taken: boolean }[] = [];
-  const spans: Int16Array[] = [];
+  const x0 = (vw - spread.x) / 2;
+  const y0 = (vh - spread.y) / 2;
+  const nRows = Math.ceil(spread.y / pitch.y);
+  const cells: { x: number; y: number; w: number; ch: string; m: number; soft: number; taken: boolean }[] = [];
+  const printed: { from: number; to: number }[][] = [];
   for (let r = 0; r < nRows; r++) {
-    let line = '';
-    const span = new Int16Array(nCols * 2);
-    while (line.length < nCols) {
-      const w = words[Math.floor(rnd() * words.length)];
-      for (let k = 0; k < w.length && line.length + k < nCols; k++) {
-        span[(line.length + k) * 2] = line.length;
-        span[(line.length + k) * 2 + 1] = Math.min(nCols, line.length + w.length);
+    const y = y0 + r * pitch.y;
+    const row: { from: number; to: number }[] = [];
+    let x = x0 - rnd() * pitch.x * 6;
+    while (x < x0 + spread.x) {
+      const from = x;
+      for (const ch of words[Math.floor(rnd() * words.length)]) {
+        const w = atlas.advance(MONO, ch) * small;
+        const cx = x + w / 2;
+        const cy = y - small * 0.34;
+        cells.push({ x: cx, y, w, ch, m: inside(cx, cy), soft: around(cx, cy), taken: false });
+        x += w;
       }
-      line += w;
+      row.push({ from, to: x });
     }
-    spans.push(span);
-    for (let c = 0; c < nCols; c++) {
-      const x = x0 + c * pitch.x;
-      const y = y0 + r * pitch.y;
-      cells.push({ x, y, ch: line[c], m: inside(x + pitch.x / 2, y - small * 0.34), taken: false });
-    }
+    printed.push(row);
   }
 
   // ---- What each letter holds
@@ -191,12 +235,23 @@ export function makeWorld(atlas: Atlas, vw: number, vh: number, top: number, bot
   const read = portrait ? Math.min(15.5, vw / 24.5) : 18;
   const colW = Math.min(vw - (portrait ? 44 : 90), read * 25);
   const deep = portrait ? 7 : 5.4;
+  const unit = read / deep;
+  const width = colW / deep;
+  // Pages sit inside their letter, but never closer together than they are wide.
+  const spots = letters.map((l) => l.x);
+  for (let pass = 0; pass < 40; pass++) {
+    for (let i = 1; i < spots.length; i++) {
+      const lack = width * 1.06 - (spots[i] - spots[i - 1]);
+      if (lack > 0) {
+        spots[i - 1] -= lack / 2;
+        spots[i] += lack / 2;
+      }
+    }
+  }
   SECTIONS.forEach((s, i) => {
-    const unit = read / deep;
-    const width = colW / deep;
     const l = letters[i];
     const first = typeset(s.runs, atlas, 0, 0, width, unit, [], '', drawing);
-    const x = l.x - width / 2;
+    const x = spots[i] - width / 2;
     const y = l.y - first.height / 2;
     const { out, height } = typeset(s.runs, atlas, x, y, width, unit, links, s.id, drawing);
     blocks.push({ id: s.id, label: s.label, section: i, x, y, w: width, h: height, zoom: deep });
@@ -206,21 +261,21 @@ export function makeWorld(atlas: Atlas, vw: number, vh: number, top: number, bot
       const from = links.find((k) => k.block === s.id && k.action.kind === 'zoom' && k.action.detail === d.id)!;
       const z = deep * 6.5;
       const w2 = colW / z;
-      const set = typeset(d.runs, atlas, from.x + from.w + unit * 0.9, 0, w2, read / z, [], '');
+      const set = typeset(d.runs, atlas, from.x + from.w + unit * 0.9, 0, w2, read / z, [], '', drawing);
       const dy = from.y + from.h / 2 - set.height / 2;
       let dx = Math.min(from.x + from.w + unit * 0.8, x + width + unit * 0.4);
       // Small print never lies on top of other small print.
       const clash = () => details.some((o) => Math.abs(o.x - dx) < w2 * 1.7 && dy < o.y + o.h + unit * 0.5 && o.y < dy + set.height + unit * 0.5);
       while (clash()) dx += w2 * 0.6;
-      const real = typeset(d.runs, atlas, dx, dy, w2, read / z, links, d.id);
+      const real = typeset(d.runs, atlas, dx, dy, w2, read / z, links, d.id, drawing);
       details.push({ id: d.id, label: d.label, section: i, x: dx, y: dy, w: w2, h: real.height, zoom: z });
       sets.push({ glyphs: real.out, section: 7 + details.length - 1, detail: true });
     });
   });
 
   // ---- Pack everything for the graphics card
-  const drift = portrait ? 1900 : 3200;
-  const dust = portrait ? 9000 : 15000;
+  const drift = portrait ? 1500 : 3200;
+  const dust = portrait ? 8000 : 15000;
   const total = cells.length + drift + dust + sets.reduce((n, s) => n + s.glyphs.length, 0);
   const data = new Float32Array(total * STRIDE);
   let n = 0;
@@ -235,12 +290,14 @@ export function makeWorld(atlas: Atlas, vw: number, vh: number, top: number, bot
     data.set([...home, ...text, rnd(), g0, g1, macro, ...look], n * STRIDE);
     n++;
   };
+  /** Inside the name, once sharply and once softly, in a single number. */
+  const both = (c: { m: number; soft: number }) => c.m * 0.9 + 10 * Math.round(c.soft * 100);
   const near = letters.map(() => [] as number[]);
   cells.forEach((c, i) => {
     let best = -1;
     let dist = 1e9;
     letters.forEach((l, k) => {
-      const d = Math.max(Math.abs(c.x - l.x) / l.w, Math.abs(c.y - l.y) / l.h);
+      const d = Math.max(Math.abs(c.x - spots[k]) / Math.max(l.w, cell), Math.abs(c.y - l.y) / l.h);
       if (d < 0.62 && d < dist) {
         dist = d;
         best = k;
@@ -249,44 +306,45 @@ export function makeWorld(atlas: Atlas, vw: number, vh: number, top: number, bot
     if (best >= 0) near[best].push(i);
   });
   near.forEach((list) => list.sort((a, b) => cells[b].m + (((b * 7919) % 997) / 997) * 0.8 - cells[a].m - (((a * 7919) % 997) / 997) * 0.8));
-  const cx = (g: { x: number; size: number }) => g.x + GLYPH.cx * g.size;
-  const cy = (g: { y: number; size: number }) => g.y + GLYPH.cy * g.size;
+  const cx = (g: Glyph) => g.x + (atlas.advance(g.face, g.ch) / 2) * g.size;
+  const cy = (g: { y: number }, size: number) => g.y + GLYPH.cy * size;
 
   for (const set of sets) {
     const pool = set.detail ? [] : near[set.section];
     let k = 0;
     for (const g of set.glyphs) {
       const i = pool[k++];
-      const cell = i === undefined ? undefined : cells[i];
-      if (cell) cell.taken = true;
-      const hx = cell ? cell.x + GLYPH.cx * small : cx(g) + (rnd() - 0.5) * g.size * 14;
-      const hy = cell ? cell.y + GLYPH.cy * small : cy(g) + (rnd() - 0.5) * g.size * 14;
+      const from = i === undefined ? undefined : cells[i];
+      if (from) from.taken = true;
+      const hx = from ? from.x : cx(g) + (rnd() - 0.5) * g.size * 14;
+      const hy = from ? cy(from, small) : cy(g, g.size) + (rnd() - 0.5) * g.size * 14;
       put(
-        [hx, hy, 0, cell ? small : g.size * 0.8],
-        [cx(g), cy(g), g.size, set.section],
-        atlas.index(MONO, cell?.ch ?? g.ch),
+        [hx, hy, 0, from ? small : g.size * 0.8],
+        [cx(g), cy(g, g.size), g.size, set.section],
+        atlas.index(MONO, from?.ch ?? g.ch),
         atlas.index(g.face, g.ch),
-        cell ? cell.m : -1,
+        from ? both(from) : 0,
         [g.alpha, g.blue, g.bold, g.link],
       );
     }
   }
   for (const c of cells) {
     if (c.taken) continue;
-    put([c.x + GLYPH.cx * small, c.y + GLYPH.cy * small, 0, small], [0, 0, 0, -1], atlas.index(MONO, c.ch), 0, c.m, [0, 0, 0, -1]);
+    put([c.x, cy(c, small), 0, small], [0, 0, 0, -1], atlas.index(MONO, c.ch), 0, both(c), [0, 0, 0, -1]);
   }
   const abc = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const loose = portrait ? Math.max(6, small) : small;
   for (let i = 0; i < drift; i++) {
     const q = rnd();
     // Some float far behind, some in front, and some only a breath away from the text.
     const z = q < 0.34 ? -60 - rnd() * 1300 : q < 0.62 ? 60 + rnd() * 560 : (rnd() - 0.42) * 170;
-    const spread = q < 0.34 ? 2.3 : q < 0.62 ? 1.15 : 1.25;
+    const reach = q < 0.34 ? 2.3 : q < 0.62 ? 1.15 : 1.25;
     put(
-      [vw / 2 + (rnd() - 0.5) * vw * spread, vh / 2 + (rnd() - 0.5) * vh * spread, z, small * lerp(0.7, 1.7, rnd() ** 2)],
+      [vw / 2 + (rnd() - 0.5) * vw * reach, vh / 2 + (rnd() - 0.5) * vh * reach, z, loose * lerp(0.7, 1.7, rnd() ** 2)],
       [0, 0, 0, -2],
       atlas.index(MONO, abc[Math.floor(rnd() * 52)]),
       0,
-      -1,
+      0,
       [0, 0, 0, -1],
     );
   }
@@ -297,7 +355,7 @@ export function makeWorld(atlas: Atlas, vw: number, vh: number, top: number, bot
       [0, 0, 0, -3],
       atlas.index(MONO, abc[Math.floor(rnd() * 52)]),
       0,
-      -1,
+      0,
       [0, 0, 0, -1],
     );
   }
@@ -306,7 +364,7 @@ export function makeWorld(atlas: Atlas, vw: number, vh: number, top: number, bot
     count: n,
     data: data.subarray(0, n * STRIDE),
     home: { x: vw / 2, y: vh / 2, zoom: 1 },
-    name: { x: nx, y: ny, w: nameW, h: nameH },
+    name: box,
     letters,
     blocks,
     details,
@@ -314,12 +372,8 @@ export function makeWorld(atlas: Atlas, vw: number, vh: number, top: number, bot
     pitch,
     word(x, y) {
       const r = Math.round((y + small * 0.34 - y0) / pitch.y);
-      const c = Math.floor((x - x0) / pitch.x);
-      const span = spans[r];
-      if (!span || c < 0 || c >= nCols) return null;
-      const a = span[c * 2];
-      const b = span[c * 2 + 1];
-      return { x: x0 + a * pitch.x, y: y0 + r * pitch.y - small * 0.86, w: (b - a) * pitch.x, h: small * 1.12 };
+      const hit = printed[r]?.find((w) => x >= w.from && x < w.to);
+      return hit ? { x: hit.from, y: y0 + r * pitch.y - small * 0.86, w: hit.to - hit.from, h: small * 1.12 } : null;
     },
   };
 }

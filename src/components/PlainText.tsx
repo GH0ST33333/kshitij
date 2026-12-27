@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { STATUS } from '../field/content.ts';
 import { contactLinks } from '../lib/links.ts';
 import { site } from '../site.config.ts';
@@ -20,7 +20,7 @@ const Say = ({ children }: { children: ReactNode }) => <p className="mt-2 max-w-
  * The whole site as ordinary text. Screen readers use it all the time, search engines read it, and it
  * takes over when a browser cannot draw the letters or when someone prefers to just read.
  */
-export function PlainText({ shown, onBack }: { shown: boolean; onBack?: () => void }) {
+export const PlainText = memo(function PlainText({ shown, onBack }: { shown: boolean; onBack?: () => void }) {
   // While the letters are on screen these links must not catch the Tab key.
   const tab = shown ? undefined : -1;
   const out = { target: '_blank', rel: 'noopener noreferrer', tabIndex: tab, className: 'text-blue underline underline-offset-4' };
@@ -150,4 +150,4 @@ export function PlainText({ shown, onBack }: { shown: boolean; onBack?: () => vo
       </Part>
     </main>
   );
-}
+});

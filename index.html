@@ -9,15 +9,19 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2" />
     <script>
-      // Dark or light is decided before anything is drawn, so the page never flashes.
+      // The colours are set before anything is drawn, so the page never flashes.
       (function () {
-        var g = '__THEME__';
+        var looks = __LOOKS__;
+        var root = document.documentElement;
+        var asked = /[?&]look=([a-z]+)/.exec(location.search);
+        var css;
         try {
-          g = localStorage.getItem('ground') || g;
+          css = JSON.parse(localStorage.getItem('look-css'));
         } catch (e) {}
-        if (g === 'system') g = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-        document.documentElement.dataset.ground = g;
-        if (g === 'light') document.querySelector('meta[name="theme-color"]').content = '#f1eee8';
+        css = (asked && looks[asked[1]]) || css || looks.first;
+        for (var name in css) if (name.slice(0, 2) === '--') root.style.setProperty(name, css[name]);
+        root.dataset.ground = css.kind;
+        document.querySelector('meta[name="theme-color"]').content = css['--ground'];
       })();
     </script>
     <noscript>

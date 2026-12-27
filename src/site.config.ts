@@ -29,8 +29,12 @@ export const site: SiteConfig = {
   description:
     'Kshitij Kumar is a Career Development Advisor at College Vidya in Delhi NCR who helps learners make informed decisions and builds tools that make everyday work smarter.',
 
-  // The colours a visitor sees first: 'dark', 'light', or 'system' to follow their device.
-  theme: 'dark',
+  // How the site looks for everyone who opens it. Choose a look in Settings on the site, tap
+  // "Copy link", and put the part after ?look= here. 'white' is the original, 'red' the red version.
+  look: 'white',
+
+  // More pages for the three-dots menu, beside Home. Example: { label: 'Writing', href: 'writing/' }
+  pages: [],
 
   // ----------------------------------------------------------------- Photo
   // Add a photo and the letters draw your face on the Hello page.

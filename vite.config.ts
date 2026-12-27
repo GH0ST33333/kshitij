@@ -2,7 +2,14 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { isPlaceholder } from './src/lib/links.ts';
+import { cssOf, decodeLook, isLight, PLAIN, VERSIONS, type Look } from './src/lib/look.ts';
 import { site } from './src/site.config.ts';
+
+/** The colours of every version, so the page can be painted before its script has loaded. */
+const headLooks = () => {
+  const css = (look: Look) => ({ ...cssOf(look), kind: isLight(look) ? 'light' : 'dark' });
+  return JSON.stringify({ first: css(decodeLook(site.look) ?? PLAIN), ...Object.fromEntries(Object.keys(VERSIONS).map((v) => [v, css(decodeLook(v)!)])) }).replace(/</g, '\\u003c');
+};
 
 /** Fills the page head from src/site.config.ts, so titles and link previews are edited in one place. */
 function headFromConfig(): Plugin {
@@ -39,7 +46,7 @@ function headFromConfig(): Plugin {
       ];
       return html
         .replace('<!--head-->', head.filter(Boolean).join('\n    '))
-        .replace('__THEME__', site.theme);
+        .replace('__LOOKS__', () => headLooks());
     },
   };
 }

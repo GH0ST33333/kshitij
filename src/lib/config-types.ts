@@ -1,7 +1,5 @@
 /** Shapes used by src/site.config.ts. You should not need to edit this file. */
 
-export type ThemeChoice = 'system' | 'light' | 'dark';
-
 /** How finished a project is. Completed gets a solid line, in progress a dashed one, experiments and concepts dots. */
 export type ProjectStatus = 'completed' | 'in-progress' | 'experiment' | 'concept';
 
@@ -71,7 +69,10 @@ export interface SiteConfig {
   url: string;
   title: string;
   description: string;
-  theme: ThemeChoice;
+  /** How the site looks for everyone, as the part after ?look= in a copied link. */
+  look: string;
+  /** More pages for the three-dots menu, beside Home. */
+  pages: { label: string; href: string }[];
 
   portrait: {
     /** Path inside the public folder, or empty for no photo. */

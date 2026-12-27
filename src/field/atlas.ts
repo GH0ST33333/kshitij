@@ -4,8 +4,7 @@
  */
 const EM = 48;
 const CELL = 72;
-const LEFT = 12;
-const BASE = 52;
+const BASE = 48;
 const REACH = 10;
 const COLS = 16;
 
@@ -14,7 +13,12 @@ export const SANS = 1;
 export type Face = 0 | 1;
 
 const CHARS = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).join('') + '’“”–—…·₹→';
-const FONTS = ['500 48px "Geist Mono Variable", monospace', '600 48px "Geist Variable", sans-serif'];
+
+/** Weight and families for the words and paragraphs, and for the headings. */
+export interface Lettering {
+  small: { weight: number; family: string };
+  big: { weight: number; family: string };
+}
 
 export interface Atlas {
   width: number;
@@ -22,15 +26,19 @@ export interface Atlas {
   data: Uint8Array;
   cols: number;
   rows: number;
-  /** Letters A to Z and a to z, for noise. */
+  /** Letters a to z, for noise. */
   noise: [number, number];
+  /** Where the characters of the heading typeface begin. */
+  split: number;
+  /** Half the width a character may need, in ems, for each typeface. */
+  half: [number, number];
   index(face: Face, ch: string): number;
   /** Width of a character in ems. */
   advance(face: Face, ch: string): number;
 }
 
-/** Centre of a glyph's square relative to its origin on the baseline, and half its size, in ems. */
-export const GLYPH = { cx: (CELL / 2 - LEFT) / EM, cy: (CELL / 2 - BASE) / EM, half: CELL / 2 / EM, reach: REACH / EM };
+/** A glyph's square is centred on the middle of the character. In ems: how far above the baseline, and half its size. */
+export const GLYPH = { cy: (CELL / 2 - BASE) / EM, half: CELL / 2 / EM, tall: 0.66 };
 
 function edt1d(f: Float64Array, d: Float64Array, v: Int16Array, z: Float64Array, offset: number, stride: number, n: number) {
   v[0] = 0;
@@ -57,8 +65,13 @@ function edt1d(f: Float64Array, d: Float64Array, v: Int16Array, z: Float64Array,
   }
 }
 
-export async function makeAtlas(used: [Set<string>, Set<string>]): Promise<Atlas> {
-  await Promise.all(FONTS.map((f) => document.fonts.load(f, 'Ag→↓₹'))).catch(() => {});
+export async function makeAtlas(used: [Set<string>, Set<string>], lettering: Lettering): Promise<Atlas> {
+  // Geist stands behind every other typeface, because not all of them have arrows.
+  const fonts = [
+    `${lettering.small.weight} ${EM}px ${lettering.small.family}, 'Geist Mono Variable', monospace`,
+    `${lettering.big.weight} ${EM}px ${lettering.big.family}, 'Geist Variable', sans-serif`,
+  ];
+  await Promise.all(fonts.map((f) => document.fonts.load(f, 'Ag→₹'))).catch(() => {});
   const count = CHARS.length * 2;
   const rows = Math.ceil(count / COLS);
   const width = COLS * CELL;
@@ -70,13 +83,17 @@ export async function makeAtlas(used: [Set<string>, Set<string>]): Promise<Atlas
   c.fillStyle = '#fff';
   c.textBaseline = 'alphabetic';
   const adv: Map<string, number>[] = [new Map(), new Map()];
-  FONTS.forEach((font, face) => {
+  const half: [number, number] = [0, 0];
+  fonts.forEach((font, face) => {
     c.font = font;
     adv[face].set(' ', c.measureText(' ').width / EM);
     [...CHARS].forEach((ch, i) => {
+      const w = c.measureText(ch).width / EM;
+      adv[face].set(ch, w);
+      if (!used[face].has(ch)) return;
       const n = i + face * CHARS.length;
-      adv[face].set(ch, c.measureText(ch).width / EM);
-      c.fillText(ch, (n % COLS) * CELL + LEFT, Math.floor(n / COLS) * CELL + BASE);
+      half[face] = Math.max(half[face], w / 2 + 0.11);
+      c.fillText(ch, (n % COLS) * CELL + CELL / 2 - (w * EM) / 2, Math.floor(n / COLS) * CELL + BASE);
     });
   });
 
@@ -119,6 +136,8 @@ export async function makeAtlas(used: [Set<string>, Set<string>]): Promise<Atlas
     cols: COLS,
     rows,
     noise: [CHARS.indexOf('a'), 26],
+    split: CHARS.length,
+    half: half.map((h) => Math.min(GLYPH.half, Math.max(0.3, h))) as [number, number],
     index(face, ch) {
       const i = CHARS.indexOf(ch);
       return i < 0 ? CHARS.indexOf('·') : i + face * CHARS.length;

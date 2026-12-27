@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Menu } from './components/Menu.tsx';
 import { Message } from './components/Message.tsx';
 import { Panel } from './components/Panel.tsx';
 import { PlainText } from './components/PlainText.tsx';
+import { Settings } from './components/Settings.tsx';
 import { DEMOS } from './demos/index.ts';
 import { NAME, SECTIONS, type Panel as PanelContent } from './field/content.ts';
 import { startField, type Field, type FieldState } from './field/field.ts';
-import { useTheme } from './lib/theme.ts';
+import { firstLook, useLook } from './lib/useLook.ts';
 import { site } from './site.config.ts';
 
 const { hero, role, employer, name, lab, learners, portrait } = site;
@@ -24,7 +26,8 @@ export function App() {
   const [works, setWorks] = useState(true);
   const [panel, setPanel] = useState<PanelContent | null>(null);
   const [showing, setShowing] = useState<PanelContent | null>(null);
-  const { light, toggle } = useTheme();
+  const [settings, setSettings] = useState(false);
+  const { look, change, reset } = useLook();
 
   const plain = mode === 'plain';
   const read = useCallback((on: boolean) => {
@@ -40,7 +43,7 @@ export function App() {
     startField(
       { gl: gl.current!, ink: ink.current!, stage: stage.current!, spacer: spacer.current!, links: links.current! },
       {
-        light: document.documentElement.dataset.ground === 'light',
+        look: firstLook(),
         photo: portrait.src && import.meta.env.BASE_URL + portrait.src.replace(/^\//, ''),
         onState: (s) => live && setState(s),
         onPanel: (p) => {
@@ -75,8 +78,8 @@ export function App() {
   }, [read]);
 
   useEffect(() => {
-    field.current?.light(light);
-  }, [light, mode]);
+    if (mode === 'ready') field.current?.look(look);
+  }, [look, mode]);
 
   const here = state.section >= 0 ? SECTIONS[state.section] : null;
   const inner = here?.details.find((d) => d.id === state.detail);
@@ -96,15 +99,17 @@ export function App() {
 
   const go = (i: number) => field.current?.go(i);
   const close = useCallback(() => setPanel(null), []);
+  const closeSettings = useCallback(() => setSettings(false), []);
+  const backToLetters = useCallback(() => read(false), [read]);
   const project = showing?.kind === 'demo' ? lab.projects.find((p) => p.id === showing.project) : undefined;
   const Demo = project && DEMOS[project.id];
 
   return (
-    <div className="letters" data-mode={mode} data-home={state.home || undefined} data-panel={panel ? '' : undefined}>
+    <div className="letters" data-mode={mode} data-home={state.home || undefined} data-panel={panel ? '' : undefined} data-settings={settings ? '' : undefined}>
       <div ref={spacer} className="spacer" aria-hidden="true" />
       <div ref={stage} className="stage">
         <canvas ref={gl} aria-hidden="true" />
-        <canvas ref={ink} aria-hidden="true" />
+        <canvas ref={ink} className="ink" aria-hidden="true" />
 
         <header className="bar">
           <button type="button" onClick={() => go(-1)}>
@@ -116,20 +121,10 @@ export function App() {
                 ← {here!.label}
               </button>
             ) : (
-              (here?.label ?? (
-                <>
-                  <span className="touch">Scroll, pinch or tap</span>
-                  <span className="mouse">Scroll, drag or click</span>
-                </>
-              ))
+              here?.label
             )}
           </span>
-          <button type="button" className="sun" aria-label={light ? 'Switch to dark' : 'Switch to light'} onClick={toggle}>
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-              <circle cx="9" cy="9" r="7.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M9 1.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor" />
-            </svg>
-          </button>
+          <Menu onHome={() => go(-1)} onSettings={() => setSettings(true)} onPlain={() => read(true)} />
         </header>
 
         <section className="hello" aria-label="Start">
@@ -178,7 +173,9 @@ export function App() {
         {showing?.kind === 'message' && <Message key={showing.topic ?? 'any'} topic={showing.topic} />}
       </Panel>
 
-      <PlainText shown={plain} onBack={works ? () => read(false) : undefined} />
+      {settings && !plain && <Settings look={look} change={change} reset={reset} onClose={closeSettings} />}
+
+      <PlainText shown={plain} onBack={works ? backToLetters : undefined} />
     </div>
   );
 }

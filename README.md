@@ -24,6 +24,24 @@ A link that still contains `YOUR_` counts as not set. The site says so and never
 
 **Optional:** dates (`period`) and verified results (`highlights`) for each role, and a `link` for each project. They appear only when you fill them in.
 
+## Change the look
+
+Open the site, tap the three dots, then **Settings**. You can change the colours, how far the name blends into the words, the typeface, the boldness, the size of the small letters, the movement and the crawler.
+
+What someone changes there stays on their own device. To change the look **for everyone**:
+
+1. Make it yours in Settings and tap **Copy link**. The link ends in something like `?look=red.font-tall`.
+2. In `src/site.config.ts`, set `look` to the part after `?look=`, for example `look: 'red.font-tall'`.
+
+`look: 'white'` is the original. A link with `?look=red` always opens the red version, whatever the site's own look is.
+
+## Add more pages
+
+The home page is the field of letters. Other pages go in the three-dots menu:
+
+1. Put the page in its own folder in `public`, for example `public/writing/index.html`. It is then at `your-site/writing/`.
+2. Add it to `pages` in `src/site.config.ts`: `{ label: 'Writing', href: 'writing/' }`.
+
 ## Add your photo
 
 The letters draw your face on the Hello page.
@@ -68,7 +86,8 @@ npm run preview  # shows the finished site
 
 ## How people use it
 
-- **Scroll** to fly through the pages. **Pinch**, or Ctrl and scroll, to zoom. **Drag** to look around. **Tap** a blue name to go deeper.
+- **Scroll** to fly through the pages, or **swipe sideways** to turn to the next one. **Pinch**, or Ctrl and scroll, to zoom. **Drag** to look around. **Tap** a name to go deeper.
+- **Three dots:** Home, any pages you add, Settings, and the site as plain text.
 - **Keyboard:** arrow keys and Page Down scroll, Tab moves between links, `+` and `-` go a level in or out, Escape goes back.
 - **Sharing:** the address follows along, so `#lab` or `#lsq-flow` opens that page directly.
 - **Plain text:** the whole site also exists as ordinary text. Screen readers and search engines use it, it appears when a browser cannot draw the letters, and anyone can open it from the Contact page.
@@ -81,7 +100,8 @@ npm run preview  # shows the finished site
 | `src/site.config.ts` | all words, links and projects |
 | `src/field` | the letters: layout, drawing, camera, crawler, photo |
 | `src/demos` | the four working project previews |
-| `src/components` | the sheets that slide up, the message builder, the text version |
+| `src/components` | the menu, the settings, the sheets that slide up, the message builder, the text version |
+| `src/lib/look.ts` | the colour versions and typefaces |
 
 Built with React, TypeScript, Tailwind CSS and WebGL. No server, database, tracking or paid service.
 
