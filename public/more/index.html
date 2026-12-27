@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>More</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <style>
+      @font-face {
+        font-family: Geist;
+        src: url(geist.woff2) format('woff2');
+        font-weight: 100 900;
+        font-display: block;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #000;
+        color: #fff;
+        font-family: Geist, system-ui, sans-serif;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .home {
+        position: fixed;
+        top: env(safe-area-inset-top, 0px);
+        left: 0.5rem;
+        padding: 0.875rem 0.75rem;
+        line-height: 1.25rem;
+        color: #ffffffb8;
+      }
+      .home:hover {
+        color: #fff;
+      }
+      main {
+        min-height: 100vh;
+        min-height: 100svh;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 0.35em;
+        padding: 4rem 1rem;
+        font-size: clamp(2.75rem, 13.5vw, 8.5rem);
+        font-weight: 500;
+        letter-spacing: -0.045em;
+        line-height: 1.1;
+      }
+      main a {
+        position: relative;
+        display: block;
+        padding: 0.1em 0.06em;
+      }
+      /* What the eye keeps after the word has moved */
+      main i {
+        position: absolute;
+        inset: 0;
+        padding: inherit;
+        font-style: normal;
+        pointer-events: none;
+        opacity: var(--left);
+        filter: blur(var(--soft));
+      }
+      :focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 0.25rem;
+      }
+      h1 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        main a > span {
+          animation: burn 2.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        }
+        @keyframes burn {
+          from {
+            opacity: 0;
+            text-shadow: 0 0 0.5em #fff;
+          }
+          18% {
+            opacity: 1;
+            text-shadow: 0 0 0.35em #ffffffb0;
+          }
+          to {
+            text-shadow: 0 0 0 #fff0;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Back"><a class="home" href="../">Home</a></nav>
+    <main>
+      <h1>More</h1>
+      <!-- One line for each site. Its folder sits next to this file. -->
+      <a href="afterimage/"><span>Afterimage</span></a>
+    </main>
+    <script>
+      /* Each name leaves fading copies of itself behind when the pointer or a finger moves. */
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const names = [...document.querySelectorAll('main a')].map((a) => {
+          const word = a.firstElementChild;
+          const ghosts = [0.34, 0.22, 0.14, 0.09, 0.05].map((left, i) => {
+            const g = document.createElement('i');
+            g.textContent = word.textContent;
+            g.setAttribute('aria-hidden', 'true');
+            g.style.setProperty('--left', left);
+            g.style.setProperty('--soft', 0.5 + i * 1.5 + 'px');
+            a.prepend(g);
+            return { g, x: 0, y: 0 };
+          });
+          return { word, ghosts, x: 0, y: 0 };
+        });
+        let tx = 0;
+        let ty = 0;
+        let last = 0;
+        const follow = (e) => {
+          tx = (e.clientX / innerWidth - 0.5) * 70;
+          ty = (e.clientY / innerHeight - 0.5) * 50;
+        };
+        addEventListener('pointermove', follow, { passive: true });
+        addEventListener('pointerdown', follow, { passive: true });
+        const frame = (now) => {
+          const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+          last = now;
+          names.forEach((n, k) => {
+            let x = tx + Math.sin(now / 1700 + k) * 9;
+            let y = ty + Math.cos(now / 2300 + k * 2) * 6;
+            n.x += (x - n.x) * (1 - Math.exp(-dt * 7));
+            n.y += (y - n.y) * (1 - Math.exp(-dt * 7));
+            n.word.style.cssText = `display:block;transform:translate(${n.x}px,${n.y}px)`;
+            ({ x, y } = n);
+            n.ghosts.forEach((o, i) => {
+              const f = 1 - Math.exp(-dt * (4.2 - i * 0.62));
+              o.x += (x - o.x) * f;
+              o.y += (y - o.y) * f;
+              o.g.style.transform = `translate(${o.x}px,${o.y}px)`;
+              ({ x, y } = o);
+            });
+          });
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }
+    </script>
+  </body>
+</html>

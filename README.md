@@ -42,6 +42,15 @@ The home page is the field of letters. Other pages go in the three-dots menu:
 1. Put the page in its own folder in `public`, for example `public/writing/index.html`. It is then at `your-site/writing/`.
 2. Add it to `pages` in `src/site.config.ts`: `{ label: 'Writing', href: 'writing/' }`.
 
+### The black page behind "More"
+
+**More** in the three-dots menu opens a black page with names on it. Each name opens a whole site of its own. Nothing else links there, and search engines are asked to stay away.
+
+- `public/more/index.html` is the black page. Each name is one line in it. Change the word there to rename a site.
+- `public/more/afterimage/index.html` is Afterimage: seven moving pictures in one file, with nothing to install or build. The number keys, the arrow keys, a swipe or the small numbers at the bottom change the picture. A tap sets it off, and the slider sets how much it glitches.
+
+To add another site, put its folder in `public/more` and copy the line with the name.
+
 ## Add your photo
 
 The letters draw your face on the Hello page.
@@ -87,7 +96,7 @@ npm run preview  # shows the finished site
 ## How people use it
 
 - **Scroll** to fly through the pages, or **swipe sideways** to turn to the next one. **Pinch**, or Ctrl and scroll, to zoom. **Drag** to look around. **Tap** a name to go deeper.
-- **Three dots:** Home, any pages you add, Settings, and the site as plain text.
+- **Three dots:** Home, More and any pages you add, Settings, and the site as plain text.
 - **Keyboard:** arrow keys and Page Down scroll, Tab moves between links, `+` and `-` go a level in or out, Escape goes back.
 - **Sharing:** the address follows along, so `#lab` or `#lsq-flow` opens that page directly.
 - **Plain text:** the whole site also exists as ordinary text. Screen readers and search engines use it, it appears when a browser cannot draw the letters, and anyone can open it from the Contact page.

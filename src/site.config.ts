@@ -34,7 +34,8 @@ export const site: SiteConfig = {
   look: 'white',
 
   // More pages for the three-dots menu, beside Home. Example: { label: 'Writing', href: 'writing/' }
-  pages: [],
+  // "More" is the black page with the names of other sites. Nothing else links to it. Its names are in public/more/index.html.
+  pages: [{ label: 'More', href: 'more/' }],
 
   // ----------------------------------------------------------------- Photo
   // Add a photo and the letters draw your face on the Hello page.
