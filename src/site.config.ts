@@ -24,7 +24,7 @@ export const site: SiteConfig = {
 
   // The address of the published site, for link previews on WhatsApp and LinkedIn.
   // Example: 'https://your-username.github.io/'
-  url: '',
+  url: 'https://gh0st33333.github.io/kshitij/',
   title: 'Kshitij Kumar, career advisor and builder',
   description:
     'Kshitij Kumar is a Career Development Advisor at College Vidya in Delhi NCR who helps learners make informed decisions and builds tools that make everyday work smarter.',
